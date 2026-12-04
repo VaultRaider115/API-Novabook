@@ -74,6 +74,19 @@ fn validate_optional_text(
     Ok(())
 }
 
+/// Cada teléfono pertenece a un solo usuario, aunque esté dado de baja
+/// (decisión del equipo del 3 de diciembre de 2026). Sin teléfono no se valida.
+async fn validar_telefono_unico(pool: &DbPool, telefono: Option<i64>, excepto: Option<i64>) -> Result<(), AppError> {
+    if let Some(tel) = telefono
+        && let Some(otro) = UsuarioRepo::telefono_en_uso(pool, tel, excepto).await?
+    {
+        return Err(AppError::Conflict(format!(
+            "El teléfono {tel} ya está registrado para el usuario con ID {otro}"
+        )));
+    }
+    Ok(())
+}
+
 fn validate_phone(phone: Option<i64>) -> Result<(), AppError> {
     if phone.is_some_and(|value| !(1_000_000_000..=9_999_999_999).contains(&value)) {
         return Err(AppError::BadRequest(
@@ -272,6 +285,7 @@ impl UsuarioService {
         }
 
         validate_phone(req.telefono)?;
+        validar_telefono_unico(pool, req.telefono, None).await?;
         if RolEnum::from_id(req.id_roles).is_none() {
             return Err(AppError::BadRequest(format!(
                 "Rol inválido: {}",
@@ -403,6 +417,7 @@ impl UsuarioService {
             validate_person_name(mat, "El apellido materno")?;
         }
         validate_phone(req.telefono)?;
+        validar_telefono_unico(pool, req.telefono, Some(id)).await?;
 
         req.nombre = req.nombre.map(|s| limpiar_nombre(&s));
         req.apellido_paterno = req.apellido_paterno.map(|s| limpiar_nombre(&s));

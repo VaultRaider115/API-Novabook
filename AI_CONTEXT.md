@@ -86,6 +86,10 @@ SQLx rechaza SQL dinámico sin auditar: las consultas son `&'static str`,
   baja, pero no toca roles ni cuentas de Gerente. Nadie cambia su propio
   rol ni deja el sistema sin un Gerente activo. Teléfono: solo dígitos y sin
   0 inicial; los nombres se recortan (trim).
+- El teléfono es único (decisión del 3-dic-2026): al dar de alta o modificar se
+  rechaza el de otro usuario, aunque esté dado de baja (409 "El teléfono N ya
+  está registrado para el usuario con ID X"). Sin teléfono sí se permite. La
+  llave única `UK_USUARIOS_TELEFONO` lo garantiza también en la base.
 
 ## 6. Rutas
 
@@ -282,7 +286,9 @@ El Gerente no administra catálogos. No se permiten registros repetidos.
     editorial.
   - `migracion_recepcion_incidencias.sql`: `incidencia_compra`,
     `requisicion` y sus detalles.
-- La API avisa al arrancar si falta alguna de las cuatro migraciones
+  - `migracion_telefono_unico.sql`: llave única de `usuarios.telefono`; antes
+    lista los teléfonos repetidos, si los hay.
+- La API avisa al arrancar si falta alguna de las cinco migraciones
   (`db::verificar_esquema`).
 - `migrations_v2.sql`, `backup_libreria.sql`: históricos.
 

@@ -7,6 +7,19 @@ use sqlx::Row;
 
 pub struct UsuarioRepo;
 
+/// Si el INSERT/UPDATE choca con la llave única del teléfono (dos altas al mismo
+/// tiempo), responde 409 en lugar de un error de base de datos.
+fn error_telefono(e: sqlx::Error) -> AppError {
+    let unica = e
+        .as_database_error()
+        .is_some_and(|d| d.is_unique_violation() && d.message().contains("UK_USUARIOS_TELEFONO"));
+    if unica {
+        AppError::Conflict("El teléfono ya está registrado para otro usuario".to_string())
+    } else {
+        AppError::Database(e)
+    }
+}
+
 impl UsuarioRepo {
     pub async fn buscar_por_id(pool: &DbPool, id: i64) -> Result<Option<Usuario>, AppError> {
         let row = sqlx::query(
@@ -72,6 +85,17 @@ impl UsuarioRepo {
         Ok(row.is_some())
     }
 
+    /// Usuario (activo o dado de baja) que ya tiene ese teléfono, sin contar a `excepto`.
+    pub async fn telefono_en_uso(pool: &DbPool, telefono: i64, excepto: Option<i64>) -> Result<Option<i64>, AppError> {
+        let row = sqlx::query("SELECT id_usuarios FROM usuarios WHERE telefono = ? AND id_usuarios <> ? LIMIT 1")
+            .bind(telefono)
+            .bind(excepto.unwrap_or(0))
+            .fetch_optional(pool)
+            .await
+            .map_err(AppError::Database)?;
+        Ok(row.map(|r| row_get_i64(&r, "id_usuarios")))
+    }
+
     pub async fn crear(pool: &DbPool, req: &CrearUsuarioRequest) -> Result<(), AppError> {
         sqlx::query(
             r#"
@@ -88,7 +112,7 @@ impl UsuarioRepo {
         .bind(&req.contrasena)
         .execute(pool)
         .await
-        .map_err(AppError::Database)?;
+        .map_err(error_telefono)?;
 
         Ok(())
     }
@@ -133,7 +157,7 @@ impl UsuarioRepo {
         .bind(id)
         .execute(pool)
         .await
-        .map_err(AppError::Database)?;
+        .map_err(error_telefono)?;
 
         Ok(Usuario {
             id_usuarios: id,

@@ -9,8 +9,13 @@ use super::*;
 fn nuevo_usuario(id: i64, rol: i32) -> Value {
     json!({
         "id_usuarios": id, "id_roles": rol, "nombre": "Laura", "apellido_paterno": "Prueba",
-        "apellido_materno": "Unitaria", "telefono": "8441234567", "contrasena": "clave123"
+        "apellido_materno": "Unitaria", "telefono": telefono_de(id), "contrasena": "clave123"
     })
+}
+
+/// Teléfono de 10 dígitos distinto para cada usuario de prueba (el teléfono es único).
+fn telefono_de(id: i64) -> String {
+    format!("84{:08}", id % 100_000_000)
 }
 
 fn id_nuevo() -> i64 {
@@ -18,7 +23,7 @@ fn id_nuevo() -> i64 {
 }
 
 /// PU-02-01 · El Gerente da de alta un usuario
-/// Entrada: id nuevo, rol Vendedor (3), nombre "Laura Prueba Unitaria", teléfono 8441234567, contraseña "clave123"
+/// Entrada: id nuevo, rol Vendedor (3), nombre "Laura Prueba Unitaria", teléfono propio (84 + id), contraseña "clave123"
 /// Esperado: 200 con el usuario creado (rol vendedor, activo); aparece en la lista y puede iniciar sesión
 #[tokio::test]
 async fn pu_02_01_alta_de_usuario() {
@@ -173,4 +178,44 @@ async fn pu_02_11_otros_roles_sin_acceso() {
         let r = c.get(&t, "/api/usuarios").await;
         assert_eq!(r.status, StatusCode::FORBIDDEN, "{}: {}", usuario.0, r.json);
     }
+}
+
+/// PU-02-12 · Teléfono repetido al dar de alta
+/// Entrada: alta con el teléfono 8442836877 (ya es del Vendedor de la semilla) y otra con el teléfono de un usuario dado de baja
+/// Esperado: 409 "ya está registrado para el usuario con ID 628777129" y 409 también con el del usuario dado de baja; sin teléfono sí se puede
+#[tokio::test]
+async fn pu_02_12_telefono_repetido_en_alta() {
+    let c = ctx().await;
+    let g = c.token(GERENTE).await;
+    let mut u = nuevo_usuario(id_nuevo(), 3);
+    u["telefono"] = json!("8442836877");
+    c.post(&g, "/api/usuarios", u)
+        .await
+        .error(StatusCode::CONFLICT, "ya está registrado para el usuario con ID 628777129");
+
+    let baja = id_nuevo();
+    c.post(&g, "/api/usuarios", nuevo_usuario(baja, 3)).await.exito();
+    c.delete(&g, &format!("/api/usuarios/{baja}")).await.exito();
+    let mut u = nuevo_usuario(id_nuevo(), 3);
+    u["telefono"] = json!(telefono_de(baja));
+    c.post(&g, "/api/usuarios", u).await.error(StatusCode::CONFLICT, "ya está registrado");
+
+    let mut sin_tel = nuevo_usuario(id_nuevo(), 3);
+    sin_tel.as_object_mut().unwrap().remove("telefono");
+    c.post(&g, "/api/usuarios", sin_tel).await.exito();
+}
+
+/// PU-02-13 · Teléfono repetido al modificar
+/// Entrada: usuario nuevo; PUT con el teléfono del Gerente (8441112233) y luego con su propio teléfono
+/// Esperado: 409 "ya está registrado para el usuario con ID 1001"; con su propio teléfono, 200
+#[tokio::test]
+async fn pu_02_13_telefono_repetido_al_modificar() {
+    let c = ctx().await;
+    let g = c.token(GERENTE).await;
+    let id = id_nuevo();
+    c.post(&g, "/api/usuarios", nuevo_usuario(id, 3)).await.exito();
+    c.put(&g, &format!("/api/usuarios/{id}"), json!({ "telefono": "8441112233" }))
+        .await
+        .error(StatusCode::CONFLICT, "ya está registrado para el usuario con ID 1001");
+    c.put(&g, &format!("/api/usuarios/{id}"), json!({ "telefono": telefono_de(id) })).await.exito();
 }
