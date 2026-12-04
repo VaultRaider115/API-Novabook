@@ -8,6 +8,12 @@ Rama `integracion-validaciones`: migración al esquema unificado
 (`libreria_unificada-definitivo.sql`) y reglas del diagrama de procesos.
 
 ### Added
+- Teléfono único por usuario (3-dic, rama `telefono-unico`, decisión del equipo):
+  el alta y la modificación rechazan el teléfono de otro usuario, aunque esté
+  dado de baja (409). Llave única `UK_USUARIOS_TELEFONO` en el esquema y
+  `migracion_telefono_unico.sql` para bases existentes; la API avisa al arrancar
+  si falta. Pruebas PU-02-12 y PU-02-13; los usuarios de prueba de CU-02 ya no
+  comparten teléfono.
 - Pruebas unitarias por caso de uso (21-nov, rama `pruebas-unitarias`):
   - `src/pruebas/`: 217 pruebas en 32 casos de uso (los 19 del cronograma y
     13 agregados del diagrama v4: RF02, RF16, RF22–RF30, registrar devolución

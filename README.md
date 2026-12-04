@@ -44,6 +44,7 @@ Si la base se creó antes de alguno de estos cambios, aplica sus migraciones
 | `migracion_devolucion_cliente.sql` | devolución de cliente y tabla `apartados` |
 | `migracion_inventario_mensual.sql` | inventario mensual y solicitudes de editorial |
 | `migracion_recepcion_incidencias.sql` | incidencias de compra incompleta y recepción de requisiciones |
+| `migracion_telefono_unico.sql` | llave única del teléfono de los usuarios |
 
 ## 3. Configuración
 

@@ -78,6 +78,15 @@ pub async fn verificar_esquema(pool: &DbPool) {
             eprintln!("[ESQUEMA] Falta {que}: aplica {script} a la base de datos. ({e})");
         }
     }
+    let llave = sqlx::query(
+        "SELECT 1 FROM information_schema.statistics \
+         WHERE table_schema = DATABASE() AND table_name = 'usuarios' AND index_name = 'UK_USUARIOS_TELEFONO'",
+    )
+    .fetch_optional(pool)
+    .await;
+    if matches!(llave, Ok(None)) {
+        eprintln!("[ESQUEMA] Falta la llave única de usuarios.telefono: aplica migracion_telefono_unico.sql a la base de datos.");
+    }
 }
 
 /// Registra una acción en la tabla Bitacora para auditoría

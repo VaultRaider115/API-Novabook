@@ -244,6 +244,7 @@ CREATE TABLE `usuarios` (
   `contrasena`       VARCHAR(255) NOT NULL,
   `estado`           BOOLEAN      NOT NULL DEFAULT 1,
   PRIMARY KEY (`id_usuarios`),
+  UNIQUE KEY `UK_USUARIOS_TELEFONO` (`telefono`),
   KEY `FK_USUARIOS_ROLES` (`id_roles`),
   CONSTRAINT `FK_USUARIOS_ROLES` FOREIGN KEY (`id_roles`) REFERENCES `roles` (`id_roles`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
